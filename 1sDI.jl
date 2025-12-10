@@ -89,6 +89,7 @@ function B(b,y,η,p)
 end
 function state(θ,v)
     # Define the shared state ρ
+    # checking for |01>-|10>
     s=[0 cos(θ) -sin(θ) 0]
     return  v.*(s'*s) + (1-v)/4 .*I(4)
 end
@@ -105,11 +106,13 @@ function hae(θ,ηA,ηB,p,v; level=1, m=5, q=0, localizing=false)
     PB=projector(2,1:3,1:2,full=true)
     constr(a,b,x,y) = [PA[a,x]*PB[b,y],pr(a,b,x,y,θ,ηA,ηB,p,v)]
     av_eq = [ constr(1,1,1,1), constr(1,2,1,1), constr(2,1,1,1), constr(2,2,1,1), constr(1,3,1,1),
-     constr(1,1,1,2), constr(1,2,1,2), constr(2,1,1,2), 
-     constr(2,2,1,2),
-     constr(1,1,2,1), constr(1,2,2,1),
-     constr(1,3,2,1),
-      constr(1,1,2,2), constr(1,2,2,2) ]
+    constr(1,1,1,2), constr(1,2,1,2), constr(2,1,1,2), 
+    #  The following constraint was missing
+    constr(2,2,1,2),
+    constr(1,1,2,1), constr(1,2,2,1),
+    #  The following constraint was missing
+    constr(1,3,2,1),
+    constr(1,1,2,2), constr(1,2,2,2) ]
     op_eq = [ (PA[1,1]-PA[2,1])*(PA[1,2]-PA[2,2])+(PA[1,2]-PA[2,2])*(PA[1,1]-PA[2,1])]
     Ms = [(1-q)*PA[1,1]+q*PA[2,1] (1-q)*PA[2,1]+q*PA[1,1]]
     if localizing==true

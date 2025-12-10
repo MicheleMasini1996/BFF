@@ -51,21 +51,51 @@ end
 
 function B(b,y,η,p)
     # Define Bob's POVMs
-    B1=(2-y).*[1 0; 0 0]+(y-1)*0.5.*[1 -1; -1 1]
-    B2=(2-y).*[0 0; 0 1]+(y-1)*0.5.*[1 1; 1 1]
+    # if y==1
+    #     b1=[1 0; 0 0]
+    #     b2=[0 0; 0 1]
+    # elseif y==2
+    #     b1=[0.853553  0.353553;0.353553   0.146447]
+    #     b2=[0.146447  -0.353553;-0.353553   0.853553]
+    # elseif y==3
+    #     b1=[0.853553  -0.353553;-0.353553   0.146447]
+    #     b2=[0.146447 0.353553;0.353553 0.853553]
+    # end
+    # B11=[1 0; 0 0]
+    # B21=[0.853553  0.353553;0.353553   0.146447]
+    # B31=[0.853553  -0.353553;-0.353553   0.146447]
+
+    # B12=[0 0; 0 1]
+    # B22=[0.146447  -0.353553;-0.353553   0.853553]
+    # B32=[0.146447 0.353553;0.353553 0.853553]
+    
+
+    if y==1
+        b1=[1 0; 0 0]
+        b2=[0 0; 0 1]
+    elseif y==2
+        b1=[0.5 -0.5;-0.5 0.5]
+        b2=[0.5 0.5;0.5 0.5]
+    end
+
     if b==1
-        B=η*(1-p).*B1+(1-η)*p*(1-p).*I(2)
+        B=η*(1-p).*b1+(1-η)*p*(1-p).*I(2)
     elseif b==2
-        B=η*(1-p).*B2+(1-η)*p*(1-p).*I(2)
+        B=η*(1-p).*b2+(1-η)*p*(1-p).*I(2)
     else
         B=(η*p+(1-η)*(p^2+(1-p)^2)).*I(2)
     end
     return B
 end
-
+function state(θ,v)
+    # Define the shared state ρ
+    # checking for |01>-|10>
+    s=[0 cos(θ) -sin(θ) 0]
+    return  v.*(s'*s) + (1-v)/4 .*I(4)
+end
 function pr(a,b,x,y,θ,ηA,ηB,p,v)
     # input-output probability distribution 
-    ρ = v.*[cos(θ)^2 0 0 cos(θ)*sin(θ) ; 0 0 0 0; 0 0 0 0; cos(θ)*sin(θ) 0 0 sin(θ)^2] + (1-v)/4 .*I(4)
+    ρ = state(θ,v)
     tr(ρ*kron(A(a,x,ηA,p),B(b,y,ηB,p)))
 end
 
@@ -75,7 +105,14 @@ function hae(θ,ηA,ηB,p,v; level=1, m=5, q=0, localizing=false)
     PA=projector(1,1:2,1:2,full=true)
     PB=projector(2,1:3,1:2,full=true)
     constr(a,b,x,y) = [PA[a,x]*PB[b,y],pr(a,b,x,y,θ,ηA,ηB,p,v)]
-    av_eq = [ constr(1,1,1,1), constr(1,2,1,1), constr(2,1,1,1), constr(2,2,1,1), constr(1,3,1,1), constr(1,1,1,2), constr(1,2,1,2), constr(2,1,1,2), constr(1,1,2,1), constr(1,2,2,1), constr(1,1,2,2), constr(1,2,2,2) ]
+    av_eq = [ constr(1,1,1,1), constr(1,2,1,1), constr(2,1,1,1), constr(2,2,1,1), constr(1,3,1,1),
+    constr(1,1,1,2), constr(1,2,1,2), constr(2,1,1,2), 
+    #  The following constraint was missing
+    constr(2,2,1,2),
+    constr(1,1,2,1), constr(1,2,2,1),
+    #  The following constraint was missing
+    constr(1,3,2,1),
+    constr(1,1,2,2), constr(1,2,2,2) ]
     op_eq = [ (PA[1,1]-PA[2,1])*(PA[1,2]-PA[2,2])+(PA[1,2]-PA[2,2])*(PA[1,1]-PA[2,1])]
     Ms = [(1-q)*PA[1,1]+q*PA[2,1] (1-q)*PA[2,1]+q*PA[1,1]]
     if localizing==true
@@ -87,7 +124,7 @@ end
 
 function hab(θ,ηA,ηB,p,v; q=0)
     # Computes conditional entropy H(A1|B1)
-    ρ = v.*[cos(θ)^2 0 0 cos(θ)*sin(θ) ; 0 0 0 0; 0 0 0 0; cos(θ)*sin(θ) 0 0 sin(θ)^2] + (1-v)/4 .*I(4)
+    ρ = state(θ,v)
     pab = [tr(ρ*kron(A(1,1,ηA,p),B(1,1,ηB,p))) tr(ρ*kron(A(1,1,ηA,p),B(2,1,ηB,p))) tr(ρ*kron(A(1,1,ηA,p),B(3,1,ηB,p))) ;
             tr(ρ*kron(A(2,1,ηA,p),B(1,1,ηB,p))) tr(ρ*kron(A(2,1,ηA,p),B(2,1,ηB,p))) tr(ρ*kron(A(2,1,ηA,p),B(3,1,ηB,p))) ]
     pab = transpose([(1-q).*pab[1,:]+q.*pab[2,:] q.*pab[1,:]+(1-q).*pab[2,:]])
@@ -95,12 +132,12 @@ function hab(θ,ηA,ηB,p,v; q=0)
     sum(xlog2x(pab[i,j]) for i in 1:2, j in 1:3)-sum(xlog2x(pb[i]) for i in 1:3)
 end
 
-function keyrate(θ,η; v=1, m=15, q=0)
+function keyrate(θ,η;level=1, v=1, m=15, q=0)
     # returns keyrate as functon of angle θ of partial entanglement and detection efficiency η
     if q<0 || q>0.5
         return 0
     else
-        res=hae(θ,1,η,0,v; m=m, q=q)-hab(θ,1,η,0,v; q=q)
+        res=hae(θ,1,η,0,v; level=level, m=m, q=q)-hab(θ,1,η,0,v; q=q)
         return res
     end
 end
